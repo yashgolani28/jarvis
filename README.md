@@ -80,7 +80,7 @@ Jarvis is designed for **Windows** and requires a few prerequisites to run local
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/jarvis.git
+   git clone https://github.com/yashgolani28/jarvis.git
    cd jarvis
    ```
 
