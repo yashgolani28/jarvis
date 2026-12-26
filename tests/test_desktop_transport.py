@@ -2,6 +2,7 @@
 import importlib.util
 import sys
 import unittest
+import tempfile
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
@@ -42,9 +43,11 @@ def module(name, **attrs):
 
 class TransportTests(unittest.TestCase):
     def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
         stubs = {
             "core.tool_registry":module("core.tool_registry", registry=SimpleNamespace(get_tool=lambda name:sample_tool, metadata={"demo":SimpleNamespace(require_approval=False,parameters=lambda:None)})),
-            "core.config":module("core.config", settings=SimpleNamespace(APP_NAME="Test", JARVIS_ACCESS_TOKEN=TOKEN)),
+            "core.config":module("core.config", settings=SimpleNamespace(APP_NAME="Test", JARVIS_ACCESS_TOKEN=TOKEN, WORKFLOW_STORE_PATH=str(Path(temp.name)/"runs.db"), MCP_SERVERS_JSON="")),
             "services.agent_service":module("services.agent_service", AgentService=FakeAgent),
             "services.db_service":module("services.db_service", db_service=SimpleNamespace(log_action=lambda *a:None, get_logs=lambda:[])),
             "services.voice_engine":module("services.voice_engine", voice_engine=SimpleNamespace(stop=lambda:None, speak=noop, listen=noop)),
@@ -113,6 +116,20 @@ class TransportTests(unittest.TestCase):
             self.assertEqual(socket.receive_json()["state"],"completed")
             self.assertEqual(socket.receive_json()["type"],"workflow_finished")
             self.assertEqual(socket.receive_json()["status"],"IDLE")
+
+    def test_workflow_library(self):
+        with self.client.websocket_connect("/ws", headers=ORIGIN) as socket:
+            self.authenticate(socket)
+            plan={"name":"demo","steps":[{"tool":"demo","arguments":{}}]}
+            socket.send_json({"type":"WORKFLOW_SAVE","workflow":plan})
+            library=socket.receive_json()
+            self.assertEqual(library["templates"][0]["plan"],plan)
+            socket.send_json({"type":"WORKFLOW_DELETE","id":library["templates"][0]["id"]})
+            self.assertEqual(socket.receive_json()["templates"],[])
+            socket.send_json({"type":"WORKFLOW_START","workflow":plan})
+            while socket.receive_json().get("status") != "IDLE": pass
+            socket.send_json({"type":"WORKFLOW_LIST"})
+            self.assertEqual(socket.receive_json()["runs"][0]["state"],"completed")
 
     def test_second_session_rejected(self):
         with self.client.websocket_connect("/ws", headers=ORIGIN) as first:

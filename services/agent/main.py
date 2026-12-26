@@ -13,6 +13,8 @@ from core.auth import ALLOWED_ORIGINS, token_matches
 from core.config import settings
 from core.tool_registry import registry
 from core.workflow import run_workflow, validate_workflow
+from core.workflow_store import WorkflowStore
+from core.mcp_bridge import register_mcp_bridge
 from services.agent_service import AgentService
 from services.db_service import db_service
 from services.voice_engine import voice_engine
@@ -62,11 +64,16 @@ class DesktopSession:
         return True
 
     async def run(self, prompt, workflow=None):
+        run_id = None
+        terminal_state = 'interrupted'
         try:
             async with run_lock:
                 if workflow is not None:
                     await self.send({'type':'status','status':'EXECUTING_TOOL'})
                     async for event in run_workflow(registry, workflow, self.approval.request):
+                        if event['type'] == 'workflow_started':
+                            run_id = event['run_id']
+                        app.state.workflow_store.record(event)
                         await self.send(event)
                     return
                 if prompt is None:
@@ -83,6 +90,7 @@ class DesktopSession:
                         if not (event.get('type') == 'status' and event.get('status') == 'IDLE'):
                             await self.send(event)
         except asyncio.CancelledError:
+            terminal_state = 'cancelled'
             voice_engine.stop()
             raise
         except Exception:
@@ -91,6 +99,11 @@ class DesktopSession:
             except Exception:
                 pass
         finally:
+            if run_id is not None:
+                try:
+                    app.state.workflow_store.interrupt(run_id, terminal_state)
+                except Exception:
+                    pass
             if not self.approval.closed:
                 self.task = None
                 try:
@@ -127,6 +140,8 @@ async def speech_event(text):
 async def startup_event():
     if len(settings.JARVIS_ACCESS_TOKEN) < 32:
         raise RuntimeError("Set JARVIS_ACCESS_TOKEN to a random token of at least 32 characters.")
+    app.state.workflow_store = WorkflowStore(settings.WORKFLOW_STORE_PATH)
+    register_mcp_bridge(registry, settings.MCP_SERVERS_JSON)
     await provider_service.ensure_model_pulled()
     from services.audio_manager import audio_manager
     audio_manager.start()
@@ -201,6 +216,19 @@ async def websocket_endpoint(websocket: WebSocket):
                 session.approval.resolve(request.get("request_id"), request.get("approved"))
             elif message_type == "CANCEL":
                 await session.cancel()
+            elif message_type == 'WORKFLOW_LIST':
+                await session.send({'type':'workflow_library', **app.state.workflow_store.snapshot()})
+            elif message_type == 'WORKFLOW_SAVE':
+                try:
+                    app.state.workflow_store.save_template(request.get('workflow'))
+                    await session.send({'type':'workflow_library', **app.state.workflow_store.snapshot()})
+                except (TypeError, ValueError):
+                    await session.send({'type':'workflow_error','message':'Invalid template or template limit reached.'})
+            elif message_type == 'WORKFLOW_DELETE':
+                template_id = request.get('id')
+                if isinstance(template_id, str):
+                    app.state.workflow_store.delete_template(template_id)
+                await session.send({'type':'workflow_library', **app.state.workflow_store.snapshot()})
             elif message_type == "WORKFLOW_START":
                 try:
                     workflow = validate_workflow(request.get('workflow'))

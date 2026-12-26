@@ -73,3 +73,6 @@ chrome_data/
 memory_db/
 jarvis.db
 jarvis.db-*
+
+workflow_state/
+.venv/

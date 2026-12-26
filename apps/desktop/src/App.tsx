@@ -25,6 +25,7 @@ const App: React.FC = () => {
   const ws = useRef<WebSocket | null>(null);
   const [token, setToken] = useState('');
   const [workflowOpen, setWorkflowOpen] = useState(false);
+  const [library, setLibrary] = useState<{runs: {id:string;name:string;state:string;completed:number;total:number}[];templates:{id:string;name:string;plan:unknown}[]}>({runs:[],templates:[]});
   const [workflowText, setWorkflowText] = useState('{"name":"System check","steps":[{"tool":"get_system_stats","arguments":{}}]}');
   const [workflowError, setWorkflowError] = useState('');
   const [connected, setConnected] = useState(false);
@@ -63,6 +64,8 @@ const App: React.FC = () => {
       } else if (data.type === 'workflow_started' || data.type === 'workflow_step' || data.type === 'workflow_finished') {
         const content = data.type === 'workflow_started' ? `Workflow: ${data.name} (${data.total} steps)` : data.type === 'workflow_finished' ? `Workflow ${data.state}: ${data.completed} completed` : `Step ${data.step}: ${data.tool} (${data.state})${data.elapsed_ms !== undefined ? ` ${data.elapsed_ms} ms` : ''}${data.result !== undefined ? `\n${JSON.stringify(data.result, null, 2)}` : ''}`;
         setMessages(prev => [...prev, {role:'assistant', content, revealedContent:content, id: crypto.randomUUID()}]);
+      } else if (data.type === 'workflow_library') {
+        setLibrary({runs:data.runs, templates:data.templates});
       } else if (data.type === 'workflow_error') {
         setWorkflowError(data.message);
         setWorkflowOpen(true);
@@ -158,6 +161,7 @@ const App: React.FC = () => {
       setConnected(false);
       setConnectionError('Disconnected. Check the backend and access token.');
       setMessages([]);
+      setLibrary({runs:[],templates:[]});
     };
   };
 
@@ -169,6 +173,17 @@ const App: React.FC = () => {
     setApproval(null);
   };
 
+  const toggleWorkflow = () => {
+    setWorkflowOpen(!workflowOpen);
+    if (!workflowOpen && ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify({type:'WORKFLOW_LIST'}));
+  };
+  const saveTemplate = () => {
+    try {
+      const workflow: unknown = JSON.parse(workflowText);
+      if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify({type:'WORKFLOW_SAVE',workflow}));
+      setWorkflowError('');
+    } catch { setWorkflowError('Enter valid workflow JSON.'); }
+  };
   const submitWorkflow = () => {
     if (ws.current?.readyState !== WebSocket.OPEN || status !== 'IDLE') return;
     try {
@@ -253,12 +268,16 @@ const App: React.FC = () => {
         />
       )}
 
-      {!isPillMode && status === 'IDLE' && <button onClick={() => setWorkflowOpen(!workflowOpen)} style={{alignSelf:'flex-end', margin:'4px 12px', padding:'6px 12px'}}>Run workflow</button>}
+      {!isPillMode && status === 'IDLE' && <button onClick={toggleWorkflow} style={{alignSelf:'flex-end', margin:'4px 12px', padding:'6px 12px'}}>Run workflow</button>}
       {workflowOpen && !isPillMode && <section aria-label="Workflow editor" style={{padding:12, display:'grid', gap:8}}>
         <label htmlFor="workflow-json">Workflow JSON (up to 12 steps)</label>
         <textarea id="workflow-json" rows={5} value={workflowText} onChange={e => setWorkflowText(e.target.value)} style={{background:'var(--panel)',color:'var(--text)',padding:8}} />
         {workflowError && <p role="alert">{workflowError}</p>}
-        <button onClick={submitWorkflow} disabled={status !== 'IDLE'}>Run</button>
+        <div style={{display:'flex',gap:8}}><button onClick={submitWorkflow} disabled={status !== 'IDLE'}>Run</button><button onClick={saveTemplate}>Save template locally</button></div><p style={{color:'var(--muted)',fontSize:12}}>Templates include arguments. Avoid saving credentials or sensitive data.</p>
+        <div style={{maxHeight:130,overflow:'auto'}}><strong>Saved templates</strong>
+          {library.templates.map(t => <div key={t.id} style={{display:'flex',gap:8,alignItems:'center'}}><button onClick={() => setWorkflowText(JSON.stringify(t.plan,null,2))}>{t.name}</button><button onClick={() => { if (window.confirm('Delete this saved template?')) ws.current?.send(JSON.stringify({type:'WORKFLOW_DELETE',id:t.id})); }}>Delete</button></div>)}
+          <strong>Recent runs</strong>{library.runs.slice(0,10).map(run => <div key={run.id}>{run.name}: {run.state} ({run.completed}/{run.total})</div>)}
+        </div>
       </section>}
       {!isPillMode && status !== 'IDLE' && <button onClick={cancelTask} style={{alignSelf: 'flex-end', margin: '4px 12px', padding: '6px 12px'}}>Cancel task</button>}
       {approval && <ApprovalModal isOpen toolName={approval.tool_name} args={approval.arguments}

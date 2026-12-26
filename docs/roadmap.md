@@ -11,17 +11,22 @@
 - [x] Scope chat history to the authenticated desktop connection.
 - [ ] Isolate browser profiles and persistent memory; one local authenticated desktop session is supported.
 - [ ] Establish reproducible Windows installation and test matrix.
-- [ ] Measure tool reliability, latency and failure handling on synthetic workflows.
+- [x] Reproducible synthetic workflow orchestration benchmark.
+- [ ] Measure real-model and real-tool accuracy and latency.
 
 ## 2.0 agent workflows
 
 - [x] Bounded sequential workflow plans with observable step state, duration and result.
-- [ ] Add typed bindings between step outputs and inputs, workflow templates and persistence.
-- [ ] Durable run records, retries and cancellation.
-- [ ] MCP adapter with per-tool permissions.
-- [ ] Local and cloud model routing with explicit data-sharing choices.
+- [x] Saved workflow templates and local status/timing history.
+- [ ] Add typed bindings between step outputs and inputs.
+- [x] Durable run records and cancellation/interruption states.
+- [ ] Explicit retry policy and idempotency controls.
+- [x] Opt-in local stdio MCP bridge with a tool allowlist and approval requirement.
+- [x] Same-provider Ollama model fallback before output; no automatic cloud transfer.
+- [ ] Explicit cloud provider routing and data-sharing controls.
 - [ ] Retrieval evaluation for assistant memory.
-- [ ] Packaged demo release with documented limitations.
+- [x] Windows desktop-only installer CI and backend setup script.
+- [ ] Verify native installer, backend dependencies and demo recording before release.
 
 ## Release gates
 

@@ -34,4 +34,8 @@ This is a local prototype, not a multi-tenant service or OS sandbox. Full Window
 
 ## Deterministic workflows
 
-The authenticated desktop accepts `{"type":"WORKFLOW_START","workflow":{"name":"System check","steps":[{"tool":"get_system_stats","arguments":{}}]}}`. Plans have at most 12 steps and 64 KiB. Steps execute sequentially via the same dispatcher, including required approvals. A failed step stops the run; completed actions are not rolled back. Events include a run ID, step number, tool, state, elapsed time and bounded result. Results currently stream to the desktop without durable run storage or argument interpolation. Use the desktop Run workflow editor to submit a plan.
+The authenticated desktop accepts `{"type":"WORKFLOW_START","workflow":{"name":"System check","steps":[{"tool":"get_system_stats","arguments":{}}]}}`. Plans have at most 12 steps and 64 KiB. Steps execute sequentially via the same dispatcher, including required approvals. A failed step stops the run; completed actions are not rolled back. Events include a run ID, step number, tool, state, elapsed time and bounded result. Run status and step timing are persisted locally; raw results are streamed only. Argument interpolation is not implemented. Use the desktop Run workflow editor to submit a plan.
+
+## Workflow library
+
+Authenticated desktop requests `WORKFLOW_LIST` for recent run metadata and saved templates; `WORKFLOW_SAVE` with a validated `workflow` creates a template; `WORKFLOW_DELETE` with its `id` removes it. The local database is `workflow_state/workflows.sqlite3` by default. Up to 100 runs and 50 templates are retained. Templates store the arguments you deliberately save, so do not save secrets. Interrupted runs are marked on startup and are never replayed automatically.

@@ -2,11 +2,13 @@ import ollama
 from typing import List, Dict, Any, Optional
 import asyncio
 from core.config import settings
+from core.model_router import model_candidates, stream_with_fallback
 
 class ProviderService:
     def __init__(self):
         self.client = ollama.AsyncClient(host=settings.LOCAL_LLM_URL)
         self.model = settings.MODEL_NAME
+        self.models = model_candidates(self.model, settings.MODEL_FALLBACKS)
 
     async def ensure_model_pulled(self):
         try:
@@ -32,13 +34,10 @@ class ProviderService:
             "keep_alive": -1
         }
         
-        async for chunk in await self.client.chat(
-            model=self.model,
-            messages=messages,
-            tools=tools,
-            stream=True,
-            options=options
-        ):
+        async def open_stream(model):
+            return await self.client.chat(model=model, messages=messages, tools=tools,
+                                          stream=True, options=options)
+        async for chunk in stream_with_fallback(self.models, open_stream, report=lambda event: print(event)):
             yield chunk
 
 provider_service = ProviderService()

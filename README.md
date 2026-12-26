@@ -164,3 +164,9 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 <div align="center">
   <p><i>"At your service."</i></p>
 </div>
+
+## Workflow library and model integrations
+
+Save reusable workflow templates, inspect recent runs, and configure opt-in local MCP tools or Ollama model fallback. See [optional integrations](docs/mcp-and-models.md) and the [local API reference](docs/api.md).
+
+For Windows packaging and local backend setup, see [Windows setup and demo verification](docs/windows-demo.md). For a reproducible orchestration microbenchmark, see [Benchmark](docs/benchmark.md).
