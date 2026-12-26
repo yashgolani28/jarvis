@@ -19,7 +19,7 @@ Import the module from the agent service so registration happens on startup.
 
 ## Approval policy
 
-Set `require_approval=True` for any tool that changes external or local state. Such calls currently fail closed at the dispatcher. The UI approval exchange, request binding, expiry, and replay resistance must be implemented before those calls can execute. Never treat an LLM message as approval.
+Set `require_approval=True` for any tool that changes external or local state. The authenticated desktop sends a one-time decision for the exact validated arguments. If approval is denied, expires, is cancelled, or no interactive connection is available, the dispatcher fails closed. Never treat an LLM message as approval.
 
 Keep argument schemas narrow, use allowlists and validated paths, and avoid shell execution or arbitrary evaluation. A path containment check is not an OS sandbox.
 

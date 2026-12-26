@@ -25,7 +25,7 @@ With a seamless **Push-to-Talk (PTT)** interface, smart **Browser Automation**, 
 
 - 🎙️ **Voice & Text Input**: Instant, push-to-talk interactions backed by high-speed local/cloud Speech-to-Text.
 - 🌐 **Deep Web Automation**: Integrated Playwright engine allowing Jarvis to securely navigate, scrape, and interact with the web on your behalf.
-- 🛡️ **Safety First Architecture**: Granular permission manager. Approval-required tools are blocked by default until an end-to-end approval transport is implemented.
+- 🛡️ **Safety First Architecture**: Granular permission manager. Approval-required tools wait for one-time confirmation from the authenticated desktop; non-interactive calls fail closed.
 - 🧠 **Local Intelligence**: Direct integration with local LLMs via Ollama, keeping your sensitive data off the cloud.
 - 🧩 **Extensible Plugin System**: Easily create and hook into custom tools using our simple Python registry.
 - 🎨 **Premium Aesthetic**: A sleek, futuristic dark-mode UI inspired by sci-fi aesthetics, built with React and Tailwind/Vite.
@@ -92,7 +92,9 @@ Jarvis is designed for **Windows** and requires a few prerequisites to run local
    pip install -r requirements.txt
    playwright install chromium
    
-   # Start the brain
+   # Generate a random token and set JARVIS_ACCESS_TOKEN in services/agent/.env
+   python -c "import secrets; print(secrets.token_urlsafe(32))"
+   # Start the backend after saving the token
    python main.py
    ```
 
@@ -105,6 +107,8 @@ Jarvis is designed for **Windows** and requires a few prerequisites to run local
    # Start the UI
    npm run tauri dev
    ```
+
+   Enter the same local access token when the desktop prompts for it. Do not commit the token.
 
 ---
 
@@ -129,7 +133,7 @@ async def add_numbers(args: AddArgs):
 ```
 
 **2. Register it:**
-Import the tool module during agent startup. For actions that modify state, set `require_approval=True`; those calls are blocked while interactive approval is being built. 
+Import the tool module during agent startup. For actions that modify state, set `require_approval=True`; those calls require one-time desktop approval. 
 
 See the **[Plugin Development Guide](./docs/plugins.md)** for detailed instructions.
 
@@ -137,7 +141,7 @@ See the **[Plugin Development Guide](./docs/plugins.md)** for detailed instructi
 
 ## Development status
 
-This is an experimental desktop agent, not a hardened security sandbox. Use a disposable browser profile, avoid sensitive accounts, and run the backend locally. Approval-required tools currently fail closed. Do not expose the API to the network.
+This is an experimental desktop agent, not a hardened security sandbox. Use a disposable browser profile, avoid sensitive accounts, and run the backend locally. Approval-required tools fail closed outside an authenticated desktop session. Do not expose the API to the network.
 
 ## 📚 Documentation Map
 

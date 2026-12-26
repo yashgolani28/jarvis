@@ -3,6 +3,7 @@ import './styles/index.css';
 import NeuralSphere from './components/NeuralSphere';
 import ChatPanel from './components/ChatPanel';
 import TitleBar from './components/TitleBar';
+import ApprovalModal from './components/ApprovalModal';
 import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
 
 interface Message {
@@ -22,14 +23,43 @@ const App: React.FC = () => {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [partialTranscription, setPartialTranscription] = useState('');
   const ws = useRef<WebSocket | null>(null);
+  const [token, setToken] = useState('');
+  const [connected, setConnected] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [connectionError, setConnectionError] = useState('');
+  const [approval, setApproval] = useState<{request_id: string; tool_name: string; arguments: unknown} | null>(null);
 
-  useEffect(() => {
-    // Initialize WebSocket
-    ws.current = new WebSocket('ws://localhost:8000/ws');
+  useEffect(() => () => ws.current?.close(), []);
 
-    ws.current.onmessage = (event) => {
+  const connect = () => {
+    if (connecting || token.length < 32) return;
+    setConnecting(true);
+    setConnectionError('');
+    const socket = new WebSocket('ws://127.0.0.1:8000/ws');
+    ws.current = socket;
+    socket.onopen = () => {
+      socket.send(JSON.stringify({type: 'AUTH', token}));
+      setToken('');
+    };
+
+    socket.onmessage = (event) => {
+      if (ws.current !== socket) return;
       const data = JSON.parse(event.data);
-      if (data.type === 'status') {
+      if (data.type === 'authenticated') {
+        setConnected(true);
+        setConnecting(false);
+      } else if (data.type === 'approval_requested') {
+        setApproval(data);
+        setIsPillMode(false);
+        try {
+          const appWindow = getCurrentWindow();
+          void appWindow.setResizable(true).then(() => appWindow.setSize(new LogicalSize(1000, 800))).catch(() => {});
+        } catch { /* Dev browser has no native window API. */ }
+      } else if (data.type === 'approval_closed') {
+        setApproval(prev => prev?.request_id === data.request_id ? null : prev);
+      } else if (data.type === 'busy') {
+        setConnectionError('An agent task is already running.');
+      } else if (data.type === 'status') {
         setStatus(data.status);
         setIsRecording(data.status === 'LISTENING');
         if (data.status !== 'LISTENING') setPartialTranscription('');
@@ -109,12 +139,34 @@ const App: React.FC = () => {
     };
 
 
-    ws.current.onclose = () => setStatus('IDLE');
-    return () => ws.current?.close();
-  }, []);
+    socket.onclose = () => {
+      if (ws.current !== socket) return;
+      ws.current = null;
+      setStatus('IDLE');
+      setApproval(null);
+      setConnecting(false);
+      setConnected(false);
+      setConnectionError('Disconnected. Check the backend and access token.');
+      setMessages([]);
+    };
+  };
+
+  const decide = (approved: boolean) => {
+    if (!approval || ws.current?.readyState !== WebSocket.OPEN) return;
+    ws.current.send(JSON.stringify({
+      type: 'APPROVAL_DECISION', request_id: approval.request_id, approved
+    }));
+    setApproval(null);
+  };
+
+  const cancelTask = () => {
+    if (ws.current?.readyState === WebSocket.OPEN) {
+      ws.current.send(JSON.stringify({type: 'CANCEL'}));
+    }
+  };
 
   const handleSend = () => {
-    if (!inputValue.trim() || !ws.current) return;
+    if (!inputValue.trim() || ws.current?.readyState !== WebSocket.OPEN || status !== 'IDLE' || approval) return;
     const userMessage: Message = { role: 'user', content: inputValue, id: Date.now().toString() };
     setMessages(prev => [...prev, userMessage]);
     ws.current.send(JSON.stringify({ prompt: inputValue }));
@@ -123,7 +175,7 @@ const App: React.FC = () => {
   };
 
   const toggleVoice = () => {
-    if (!ws.current) return;
+    if (ws.current?.readyState !== WebSocket.OPEN || status !== 'IDLE' || approval) return;
     if (!isRecording) {
       ws.current.send(JSON.stringify({ type: 'START_LISTENING' }));
       setIsRecording(true);
@@ -152,6 +204,22 @@ const App: React.FC = () => {
     }
   };
 
+  if (!connected) {
+    return (
+      <main className="app-wrapper" style={{justifyContent: 'center', alignItems: 'center', padding: 24}}>
+        <form onSubmit={event => { event.preventDefault(); connect(); }} style={{width: '100%', maxWidth: 400, display: 'grid', gap: 14}}>
+          <h1>Connect to Jarvis</h1>
+          <p style={{color: 'var(--muted)'}}>Enter the access token configured in your local backend.</p>
+          <label htmlFor="local-token">Local access token</label>
+          <input id="local-token" type="password" autoComplete="off" value={token}
+            onChange={event => setToken(event.target.value)} style={{padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text)'}} />
+          <button type="submit" disabled={connecting || token.length < 32} style={{padding: 12, borderRadius: 8}}> {connecting ? 'Connecting…' : 'Connect'} </button>
+          {connectionError && <p role="alert">{connectionError}</p>}
+        </form>
+      </main>
+    );
+  }
+
   return (
     <div className={`app-wrapper ${isPillMode ? 'pill' : ''}`}>
       {!isPillMode && (
@@ -164,6 +232,9 @@ const App: React.FC = () => {
         />
       )}
 
+      {!isPillMode && status !== 'IDLE' && <button onClick={cancelTask} style={{alignSelf: 'flex-end', margin: '4px 12px', padding: '6px 12px'}}>Cancel task</button>}
+      {approval && <ApprovalModal isOpen toolName={approval.tool_name} args={approval.arguments}
+        onApprove={() => decide(true)} onReject={() => decide(false)} />}
       <div className="main-container">
         {/* Global HUD Layer */}
         <div className="hud-overlay">

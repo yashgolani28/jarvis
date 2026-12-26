@@ -1,115 +1,33 @@
-# REST & WebSocket API Reference
+# Local API
 
-The Jarvis backend exposes functionality via a FastAPI web server running on `localhost:8000`.
+The backend binds to loopback by default. Set `JARVIS_ACCESS_TOKEN` in the backend environment to a random value of at least 32 characters (never commit it). The desktop must authenticate. One desktop connection is supported; browser profiles and persistent local memory remain shared by design for now.
 
-## 📡 REST Endpoints
+## REST
 
-### `POST /chat`
-Submits a raw text prompt to the Jarvis Agent.
+Send `Authorization: Bearer <token>` to `POST /chat`, `GET /logs`, `POST /voice/speak` or `POST /voice/listen`. Chat and speech operations reject concurrent desktop sessions. Approval-required tools cannot execute through REST.
 
-**Request Body:**
+## Desktop WebSocket
+
+Connect to `ws://127.0.0.1:8000/ws` from an allowed Tauri or Vite origin. First send:
+
 ```json
-{
-  "prompt": "Create a file named hello.txt in Documents."
-}
+{"type":"AUTH","token":"<local access token>"}
 ```
 
-**Response:** HTTP 200
+After receiving `{"type":"authenticated"}`, submit `{"prompt":"your request"}`, `{"type":"START_LISTENING"}`, or `{"type":"CANCEL"}`.
+
+The server streams `status`, `content`, `speech_start`, `transcription` and `partial_transcription` events. For approval-required tools it sends:
+
 ```json
-{
-  "content": "I have created the file successfully."
-}
+{"type":"approval_requested","request_id":"opaque ID","tool_name":"write_file","arguments":{"path":"approved path","content":"reviewed text"}}
 ```
 
-### `GET /logs`
-Retrieves the SQLite audit history of all tool executions.
+After the user reviews that exact action, respond on the same connection:
 
-**Response:** HTTP 200
 ```json
-[
-  {
-    "id": 1,
-    "timestamp": "2026-04-19T10:00:00Z",
-    "action": "write_file",
-    "details": "c:/users/acer/documents/hello.txt",
-    "status": "APPROVED"
-  }
-]
+{"type":"APPROVAL_DECISION","request_id":"opaque ID","approved":false}
 ```
 
-### `POST /voice/speak`
-Directly forces the system Text-to-Speech to utter a phrase.
+The ID expires after 60 seconds and can be resolved only once. A denial, disconnect, timeout or cancellation prevents execution. An `approval_closed` event dismisses the modal. Cancel stops the active task and resets the session's in-memory conversation; effects already executed are not undone. No approval is inferred from model text.
 
-**Request Body:**
-```json
-{
-  "prompt": "Hello world!"
-}
-```
-
----
-
-## 🔌 WebSocket Schema (`ws://localhost:8000/ws`)
-
-Most interaction via the UI is handled asynchronously over WebSockets to provide ultra-low latency streaming.
-
-### Client -> Server Messages
-
-**Start Listening to Mic:**
-```json
-{
-  "type": "START_LISTENING"
-}
-```
-
-**Submit Text Command (Streamed response):**
-```json
-{
-  "type": "text",
-  "prompt": "What's the weather?"
-}
-```
-
-### Server -> Client Messages
-
-**System State Updates:**
-```json
-{
-  "type": "status",
-  "status": "LISTENING" // or IDLE, COMPUTING
-}
-```
-
-**Speech-to-Text Streaming:**
-```json
-{
-  "type": "partial_transcription",
-  "text": "What is the weathe..."
-}
-```
-
-**Final STT String:**
-```json
-{
-  "type": "transcription",
-  "text": "What is the weather?"
-}
-```
-
-**LLM Response streaming:**
-```json
-{
-  "type": "token",
-  "text": "The "
-}
-```
-
-**Wait for Human Approval:**
-Dispatched when a critical tool (like opening an app or writing code) is triggered. The client must reply via a specific route before execution resumes.
-```json
-{
-  "type": "requires_approval",
-  "tool_name": "launch_app",
-  "details": "powershell.exe"
-}
-```
+This is a local prototype, not a multi-tenant service or OS sandbox. Full Windows/Tauri integration and packaging verification are still required.

@@ -18,24 +18,24 @@ def path_is_within(path, approved_folders):
         return False
 
 
-async def invoke_registered_tool(registry, name, raw_arguments):
-    """Validate inputs and fail closed for actions needing explicit approval.
-
-    The current desktop client does not have a verified approval transport.
-    Do not execute approval-required tools until that contract is implemented.
-    """
+async def invoke_registered_tool(registry, name, raw_arguments, request_approval=None):
+    """Validate and bind approval to the exact arguments before execution."""
     tool = registry.get_tool(name)
     metadata = registry.metadata.get(name)
     if tool is None or metadata is None:
         return {"error": "unknown_tool", "tool": name}
-    if metadata.require_approval:
-        return {"error": "approval_required", "tool": name,
-                "message": "This action is blocked until interactive approval is available."}
+    if metadata.require_approval and request_approval is None:
+        return {"error": "approval_required", "tool": name}
     try:
         arguments = json.loads(raw_arguments) if isinstance(raw_arguments, str) else raw_arguments
         if not isinstance(arguments, dict):
             return {"error": "invalid_arguments", "tool": name}
         validated = metadata.parameters(**arguments)
+        if metadata.require_approval:
+            snapshot = validated.model_dump(mode="json")
+            if await request_approval(name, snapshot) is not True:
+                return {"error":"approval_denied", "tool":name}
+            validated = metadata.parameters(**snapshot)
         return await tool(validated)
     except Exception:
         return {"error": "tool_execution_failed", "tool": name}

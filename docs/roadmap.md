@@ -6,9 +6,10 @@
 - [x] Reject approval-required operations until interactive approval is implemented.
 - [x] Resolve and validate approved filesystem boundaries.
 - [x] Ignore runtime data and default the direct backend entry point to loopback.
-- [ ] Implement authenticated desktop-to-agent transport and strict origin checks.
-- [ ] Build approval request IDs, argument binding, expiry, one-time decisions and UI.
-- [ ] Isolate per-session histories, browser profiles and memory.
+- [x] Add local token authentication and explicit desktop origin checks (Windows verification pending).
+- [x] Add approval request IDs, argument binding, expiry, one-time decisions and UI (Windows verification pending).
+- [x] Scope chat history to the authenticated desktop connection.
+- [ ] Isolate browser profiles and persistent memory; one local authenticated desktop session is supported.
 - [ ] Establish reproducible Windows installation and test matrix.
 - [ ] Measure tool reliability, latency and failure handling on synthetic workflows.
 

@@ -5,6 +5,7 @@ import os
 class Settings(BaseSettings):
     APP_NAME: str = "Jarvis Desktop"
     DEBUG: bool = True
+    JARVIS_ACCESS_TOKEN: str = ""
     
     OPENAI_API_KEY: Optional[str] = None
     MODEL_PROVIDER: str = "local"

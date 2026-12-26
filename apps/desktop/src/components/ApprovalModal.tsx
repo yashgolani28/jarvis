@@ -4,7 +4,7 @@ import { ShieldAlert, Check, X } from 'lucide-react';
 interface ApprovalProps {
   isOpen: boolean;
   toolName: string;
-  args: any;
+  args: unknown;
   onApprove: () => void;
   onReject: () => void;
 }
@@ -56,7 +56,7 @@ const ApprovalModal: React.FC<ApprovalProps> = ({
         </div>
 
         <p style={{ fontSize: '14px', color: 'var(--muted)', marginBottom: '12px' }}>
-          The assistant wants to run this action:
+          Review the exact action and arguments. Approval expires after 60 seconds.
         </p>
 
         <div
