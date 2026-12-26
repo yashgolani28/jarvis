@@ -31,6 +31,8 @@ class FakeWake:
 
 async def noop(*args, **kwargs): pass
 
+async def sample_tool(args): return {"ok":True}
+
 
 def module(name, **attrs):
     stub = ModuleType(name)
@@ -41,6 +43,7 @@ def module(name, **attrs):
 class TransportTests(unittest.TestCase):
     def setUp(self):
         stubs = {
+            "core.tool_registry":module("core.tool_registry", registry=SimpleNamespace(get_tool=lambda name:sample_tool, metadata={"demo":SimpleNamespace(require_approval=False,parameters=lambda:None)})),
             "core.config":module("core.config", settings=SimpleNamespace(APP_NAME="Test", JARVIS_ACCESS_TOKEN=TOKEN)),
             "services.agent_service":module("services.agent_service", AgentService=FakeAgent),
             "services.db_service":module("services.db_service", db_service=SimpleNamespace(log_action=lambda *a:None, get_logs=lambda:[])),
@@ -99,6 +102,17 @@ class TransportTests(unittest.TestCase):
             socket.send_json({"prompt":"new task"})
             self.assertEqual(socket.receive_json()["status"],"THINKING")
             self.assertNotEqual(socket.receive_json()["request_id"], req["request_id"])
+
+    def test_workflow_transport(self):
+        with self.client.websocket_connect("/ws", headers=ORIGIN) as socket:
+            self.authenticate(socket)
+            socket.send_json({"type":"WORKFLOW_START","workflow":{"name":"demo","steps":[{"tool":"demo","arguments":{}}]}})
+            self.assertEqual(socket.receive_json()["status"], "EXECUTING_TOOL")
+            self.assertEqual(socket.receive_json()["type"],"workflow_started")
+            self.assertEqual(socket.receive_json()["state"],"running")
+            self.assertEqual(socket.receive_json()["state"],"completed")
+            self.assertEqual(socket.receive_json()["type"],"workflow_finished")
+            self.assertEqual(socket.receive_json()["status"],"IDLE")
 
     def test_second_session_rejected(self):
         with self.client.websocket_connect("/ws", headers=ORIGIN) as first:

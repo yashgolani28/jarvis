@@ -15,7 +15,8 @@
 
 ## 2.0 agent workflows
 
-- [ ] Typed workflow plans with bounded steps and observable state.
+- [x] Bounded sequential workflow plans with observable step state, duration and result.
+- [ ] Add typed bindings between step outputs and inputs, workflow templates and persistence.
 - [ ] Durable run records, retries and cancellation.
 - [ ] MCP adapter with per-tool permissions.
 - [ ] Local and cloud model routing with explicit data-sharing choices.

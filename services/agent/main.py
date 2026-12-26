@@ -11,6 +11,8 @@ from pydantic import BaseModel, Field
 from core.approval import ApprovalBroker
 from core.auth import ALLOWED_ORIGINS, token_matches
 from core.config import settings
+from core.tool_registry import registry
+from core.workflow import run_workflow, validate_workflow
 from services.agent_service import AgentService
 from services.db_service import db_service
 from services.voice_engine import voice_engine
@@ -53,15 +55,20 @@ class DesktopSession:
     def busy(self):
         return self.task is not None and not self.task.done()
 
-    def start(self, prompt=None):
+    def start(self, prompt=None, workflow=None):
         if self.busy() or run_lock.locked():
             return False
-        self.task = asyncio.create_task(self.run(prompt))
+        self.task = asyncio.create_task(self.run(prompt, workflow))
         return True
 
-    async def run(self, prompt):
+    async def run(self, prompt, workflow=None):
         try:
             async with run_lock:
+                if workflow is not None:
+                    await self.send({'type':'status','status':'EXECUTING_TOOL'})
+                    async for event in run_workflow(registry, workflow, self.approval.request):
+                        await self.send(event)
+                    return
                 if prompt is None:
                     voice_engine.stop()
                     app.state.wakeword.stop()
@@ -194,6 +201,14 @@ async def websocket_endpoint(websocket: WebSocket):
                 session.approval.resolve(request.get("request_id"), request.get("approved"))
             elif message_type == "CANCEL":
                 await session.cancel()
+            elif message_type == "WORKFLOW_START":
+                try:
+                    workflow = validate_workflow(request.get('workflow'))
+                except (TypeError, ValueError):
+                    await session.send({'type':'workflow_error','message':'Invalid workflow. Check name, steps and arguments.'})
+                    continue
+                if not session.start(workflow=workflow):
+                    await session.send({'type':'busy'})
             elif message_type == "START_LISTENING":
                 if not session.start():
                     await session.send({"type": "busy"})

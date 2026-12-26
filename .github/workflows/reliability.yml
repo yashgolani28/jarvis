@@ -22,6 +22,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_execution_policy.py -v
       - run: python -m unittest discover -s tests -p test_approval.py -v
       - run: python -m unittest discover -s tests -p test_desktop_transport.py -v
+      - run: python -m unittest discover -s tests -p test_workflow.py -v
   desktop-build:
     runs-on: ubuntu-latest
     defaults:

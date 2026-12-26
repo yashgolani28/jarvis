@@ -4,8 +4,6 @@ import {
   Mic,
   Bot,
   User,
-  Sun,
-  Moon,
   Loader2,
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -94,6 +92,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   messages,
   inputValue,
   setInputValue,
+  status,
   isRecording,
   onSend,
   onToggleVoice,

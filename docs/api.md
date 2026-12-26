@@ -31,3 +31,7 @@ After the user reviews that exact action, respond on the same connection:
 The ID expires after 60 seconds and can be resolved only once. A denial, disconnect, timeout or cancellation prevents execution. An `approval_closed` event dismisses the modal. Cancel stops the active task and resets the session's in-memory conversation; effects already executed are not undone. No approval is inferred from model text.
 
 This is a local prototype, not a multi-tenant service or OS sandbox. Full Windows/Tauri integration and packaging verification are still required.
+
+## Deterministic workflows
+
+The authenticated desktop accepts `{"type":"WORKFLOW_START","workflow":{"name":"System check","steps":[{"tool":"get_system_stats","arguments":{}}]}}`. Plans have at most 12 steps and 64 KiB. Steps execute sequentially via the same dispatcher, including required approvals. A failed step stops the run; completed actions are not rolled back. Events include a run ID, step number, tool, state, elapsed time and bounded result. Results currently stream to the desktop without durable run storage or argument interpolation. Use the desktop Run workflow editor to submit a plan.

@@ -24,6 +24,9 @@ const App: React.FC = () => {
   const [partialTranscription, setPartialTranscription] = useState('');
   const ws = useRef<WebSocket | null>(null);
   const [token, setToken] = useState('');
+  const [workflowOpen, setWorkflowOpen] = useState(false);
+  const [workflowText, setWorkflowText] = useState('{"name":"System check","steps":[{"tool":"get_system_stats","arguments":{}}]}');
+  const [workflowError, setWorkflowError] = useState('');
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [connectionError, setConnectionError] = useState('');
@@ -57,6 +60,13 @@ const App: React.FC = () => {
         } catch { /* Dev browser has no native window API. */ }
       } else if (data.type === 'approval_closed') {
         setApproval(prev => prev?.request_id === data.request_id ? null : prev);
+      } else if (data.type === 'workflow_started' || data.type === 'workflow_step' || data.type === 'workflow_finished') {
+        const content = data.type === 'workflow_started' ? `Workflow: ${data.name} (${data.total} steps)` : data.type === 'workflow_finished' ? `Workflow ${data.state}: ${data.completed} completed` : `Step ${data.step}: ${data.tool} (${data.state})${data.elapsed_ms !== undefined ? ` ${data.elapsed_ms} ms` : ''}${data.result !== undefined ? `\n${JSON.stringify(data.result, null, 2)}` : ''}`;
+        setMessages(prev => [...prev, {role:'assistant', content, revealedContent:content, id: crypto.randomUUID()}]);
+      } else if (data.type === 'workflow_error') {
+        setWorkflowError(data.message);
+        setWorkflowOpen(true);
+        setStatus('IDLE');
       } else if (data.type === 'busy') {
         setConnectionError('An agent task is already running.');
       } else if (data.type === 'status') {
@@ -159,6 +169,17 @@ const App: React.FC = () => {
     setApproval(null);
   };
 
+  const submitWorkflow = () => {
+    if (ws.current?.readyState !== WebSocket.OPEN || status !== 'IDLE') return;
+    try {
+      const workflow: unknown = JSON.parse(workflowText);
+      ws.current.send(JSON.stringify({type:'WORKFLOW_START', workflow}));
+      setWorkflowOpen(false);
+      setWorkflowError('');
+      setStatus('THINKING');
+    } catch { setWorkflowError('Enter valid workflow JSON.'); }
+  };
+
   const cancelTask = () => {
     if (ws.current?.readyState === WebSocket.OPEN) {
       ws.current.send(JSON.stringify({type: 'CANCEL'}));
@@ -232,6 +253,13 @@ const App: React.FC = () => {
         />
       )}
 
+      {!isPillMode && status === 'IDLE' && <button onClick={() => setWorkflowOpen(!workflowOpen)} style={{alignSelf:'flex-end', margin:'4px 12px', padding:'6px 12px'}}>Run workflow</button>}
+      {workflowOpen && !isPillMode && <section aria-label="Workflow editor" style={{padding:12, display:'grid', gap:8}}>
+        <label htmlFor="workflow-json">Workflow JSON (up to 12 steps)</label>
+        <textarea id="workflow-json" rows={5} value={workflowText} onChange={e => setWorkflowText(e.target.value)} style={{background:'var(--panel)',color:'var(--text)',padding:8}} />
+        {workflowError && <p role="alert">{workflowError}</p>}
+        <button onClick={submitWorkflow} disabled={status !== 'IDLE'}>Run</button>
+      </section>}
       {!isPillMode && status !== 'IDLE' && <button onClick={cancelTask} style={{alignSelf: 'flex-end', margin: '4px 12px', padding: '6px 12px'}}>Cancel task</button>}
       {approval && <ApprovalModal isOpen toolName={approval.tool_name} args={approval.arguments}
         onApprove={() => decide(true)} onReject={() => decide(false)} />}

@@ -1,6 +1,6 @@
 import React, { useRef, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Points, PointMaterial, Sphere, Float } from '@react-three/drei';
+import { Float } from '@react-three/drei';
 import { EffectComposer, Bloom, ChromaticAberration, Noise } from '@react-three/postprocessing';
 import * as THREE from 'three';
 
@@ -153,15 +153,11 @@ const NeuralInner: React.FC<NeuralSphereProps> = ({ status }) => {
         <bufferGeometry>
           <bufferAttribute
             attach="attributes-position"
-            count={originalPositions.length / 3}
-            array={originalPositions}
-            itemSize={3}
+            args={[particles, 3]}
           />
           <bufferAttribute
             attach="attributes-aOriginalPosition"
-            count={originalPositions.length / 3}
-            array={originalPositions}
-            itemSize={3}
+            args={[originalPositions, 3]}
           />
         </bufferGeometry>
         <shaderMaterial
@@ -195,7 +191,7 @@ const NeuralSphere: React.FC<NeuralSphereProps> = ({ status }) => {
           <NeuralInner status={status} />
         </Float>
 
-        <EffectComposer disableNormalPass>
+        <EffectComposer enableNormalPass={false}>
           <Bloom
             luminanceThreshold={0.05}
             mipmapBlur
