@@ -19,13 +19,13 @@
 
 Jarvis is a next-generation desktop assistant that brings the power of Agentic AI directly to your local machine. Unlike cloud-first solutions, Jarvis prioritizes your privacy by keeping context, memory, and actions securely sandbox-gated on your device.
 
-With a seamless **Push-to-Talk (PTT)** interface, smart **Browser Automation**, and an expansive **Plugin Architecture**, Jarvis isn't just an assistant—it's an extension of your operating system.
+With a seamless **Push-to-Talk (PTT)** interface, smart **Browser Automation**, and an expansive **Plugin Architecture**, Jarvis combines an assistant with desktop automation tools.
 
 ## ✨ Key Features
 
 - 🎙️ **Voice & Text Input**: Instant, push-to-talk interactions backed by high-speed local/cloud Speech-to-Text.
 - 🌐 **Deep Web Automation**: Integrated Playwright engine allowing Jarvis to securely navigate, scrape, and interact with the web on your behalf.
-- 🛡️ **Safety First Architecture**: Granular permission manager. Nothing destructive happens without your explicit approval via the interactive UI gate.
+- 🛡️ **Safety First Architecture**: Granular permission manager. Approval-required tools are blocked by default until an end-to-end approval transport is implemented.
 - 🧠 **Local Intelligence**: Direct integration with local LLMs via Ollama, keeping your sensitive data off the cloud.
 - 🧩 **Extensible Plugin System**: Easily create and hook into custom tools using our simple Python registry.
 - 🎨 **Premium Aesthetic**: A sleek, futuristic dark-mode UI inspired by sci-fi aesthetics, built with React and Tailwind/Vite.
@@ -88,7 +88,7 @@ Jarvis is designed for **Windows** and requires a few prerequisites to run local
    ```bash
    cd services/agent
    python -m venv venv
-   source venv/Scripts/activate
+   venv\Scripts\activate
    pip install -r requirements.txt
    playwright install chromium
    
@@ -114,23 +114,30 @@ Jarvis is built to grow with you. The backend utilizes a dynamic tool registry, 
 
 **1. Create your tool:**
 ```python
-# services/agent/plugins/my_tool.py
-from pydantic import BaseModel, Field
+# services/agent/tools/example.py
+from pydantic import BaseModel
+from core.tool_registry import registry
 
-class CalculateArgs(BaseModel):
-    expression: str = Field(description="The math expression to solve")
+class AddArgs(BaseModel):
+    left: float
+    right: float
 
-def my_calc_tool(args: CalculateArgs) -> str:
-    """Safely evaluates a math expression."""
-    return str(eval(args.expression)) # Ensure safety in prod!
+@registry.register(name="add_numbers", description="Add two numbers",
+                   parameters=AddArgs)
+async def add_numbers(args: AddArgs):
+    return {"result": args.left + args.right}
 ```
 
 **2. Register it:**
-Drop your tool into the registry, specify if it requires Human-in-the-Loop (`requires_approval=True`), and Jarvis will instantly know how and when to use it. 
+Import the tool module during agent startup. For actions that modify state, set `require_approval=True`; those calls are blocked while interactive approval is being built. 
 
 See the **[Plugin Development Guide](./docs/plugins.md)** for detailed instructions.
 
 ---
+
+## Development status
+
+This is an experimental desktop agent, not a hardened security sandbox. Use a disposable browser profile, avoid sensitive accounts, and run the backend locally. Approval-required tools currently fail closed. Do not expose the API to the network.
 
 ## 📚 Documentation Map
 

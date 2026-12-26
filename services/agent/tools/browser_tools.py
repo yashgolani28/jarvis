@@ -60,7 +60,8 @@ class ClickArgs(BaseModel):
 @registry.register(
     name="browser_click",
     description="Click an element in the browser using a CSS selector.",
-    parameters=ClickArgs
+    parameters=ClickArgs,
+    require_approval=True
 )
 async def browser_click(args: ClickArgs):
     try:
@@ -76,7 +77,8 @@ class TypeArgs(BaseModel):
 @registry.register(
     name="browser_type",
     description="Type text into a browser input field.",
-    parameters=TypeArgs
+    parameters=TypeArgs,
+    require_approval=True
 )
 async def browser_type(args: TypeArgs):
     try:
@@ -91,7 +93,8 @@ class ScreenshotArgs(BaseModel):
 @registry.register(
     name="browser_screenshot",
     description="Take a screenshot of the current browser page.",
-    parameters=ScreenshotArgs
+    parameters=ScreenshotArgs,
+    require_approval=True
 )
 async def browser_screenshot(args: ScreenshotArgs):
     try:
