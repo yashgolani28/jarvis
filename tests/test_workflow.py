@@ -40,3 +40,36 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(called,[])
         self.assertEqual(events[-1]["state"],"failed")
         self.assertEqual(events[2]["result"]["error"],"approval_required")
+
+    async def test_step_reference_and_approval(self):
+        from pydantic import BaseModel
+        class Args(BaseModel):
+            value: str
+        calls=[]
+        async def read(args):
+            return {"items":[{"name":"report"}]}
+        async def write(args):
+            calls.append(args.value)
+            return {"ok":True}
+        async def approve(name,args):
+            self.assertEqual(name,"write")
+            self.assertEqual(args,{"value":"report"})
+            return True
+        registry=SimpleNamespace(get_tool=lambda n:{"read":read,"write":write}[n],metadata={
+            "read":SimpleNamespace(require_approval=False,parameters=lambda:None),
+            "write":SimpleNamespace(require_approval=True,parameters=Args)})
+        plan={"name":"chain","steps":[{"tool":"read","arguments":{}},
+              {"tool":"write","arguments":{"value":{"$step":1,"path":["items",0,"name"]}}}]}
+        events=[e async for e in run_workflow(registry,plan,approve)]
+        self.assertEqual(calls,["report"])
+        self.assertEqual(events[-1]["state"],"completed")
+        plan["steps"][1]["arguments"]["value"]["path"]=["missing"]
+        events=[e async for e in run_workflow(registry,plan,approve)]
+        self.assertEqual(calls,["report"])
+        self.assertEqual(events[-2]["result"]["error"],"reference_resolution_failed")
+        self.assertEqual(events[-1]["completed"],1)
+
+    def test_reject_forward_and_invalid_reference(self):
+        for ref in [{"$step":1,"path":[]},{"$step":True,"path":[]},{"$step":0,"path":[]},{"$step":1,"path":[-1]}]:
+            with self.assertRaises(ValueError):
+                validate_workflow({"name":"bad","steps":[{"tool":"read","arguments":{"value":ref}}]})

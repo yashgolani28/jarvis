@@ -34,7 +34,7 @@ This is a local prototype, not a multi-tenant service or OS sandbox. Full Window
 
 ## Deterministic workflows
 
-The authenticated desktop accepts `{"type":"WORKFLOW_START","workflow":{"name":"System check","steps":[{"tool":"get_system_stats","arguments":{}}]}}`. Plans have at most 12 steps and 64 KiB. Steps execute sequentially via the same dispatcher, including required approvals. A failed step stops the run; completed actions are not rolled back. Events include a run ID, step number, tool, state, elapsed time and bounded result. Run status and step timing are persisted locally; raw results are streamed only. Argument interpolation is not implemented. Use the desktop Run workflow editor to submit a plan.
+The authenticated desktop accepts `{"type":"WORKFLOW_START","workflow":{"name":"System check","steps":[{"tool":"get_system_stats","arguments":{}}]}}`. Plans have at most 12 steps and 64 KiB. Steps execute sequentially via the same dispatcher, including required approvals. A failed step stops the run; completed actions are not rolled back. Events include a run ID, step number, tool, state, elapsed time and bounded result. Run status and step timing are persisted locally; raw results are streamed only. A later step may pass a previous bounded JSON result using an explicit reference such as `{"$step":1,"path":["items",0,"name"]}` as an argument value. Steps are one-indexed; paths contain object keys or nonnegative array indices. Missing, forward, oversized or invalid references stop the workflow before tool execution. Resolved tool arguments go through normal validation and exact user approval; raw outputs are not persisted. Use the desktop Run workflow editor to submit a plan.
 
 ## Workflow library
 
