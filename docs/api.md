@@ -39,3 +39,7 @@ The authenticated desktop accepts `{"type":"WORKFLOW_START","workflow":{"name":"
 ## Workflow library
 
 Authenticated desktop requests `WORKFLOW_LIST` for recent run metadata and saved templates; `WORKFLOW_SAVE` with a validated `workflow` creates a template; `WORKFLOW_DELETE` with its `id` removes it. The local database is `workflow_state/workflows.sqlite3` by default. Up to 100 runs and 50 templates are retained. Templates store the arguments you deliberately save, so do not save secrets. Interrupted runs are marked on startup and are never replayed automatically.
+
+
+Workflow steps may include `"when": {"ref": {"$step": 1, "path": ["ready"]}, "equals": true}`.
+The condition must reference an earlier step and compare against a JSON scalar (type-sensitive equality). A false condition emits a skipped step without invoking tools or requesting approval. Missing references fail the workflow; skipped steps have no referenceable output and do not count as completed. Matching conditions still follow the usual tool approval policy.

@@ -35,7 +35,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         async def handler(args):
             called.append(args)
         registry = SimpleNamespace(get_tool=lambda name:handler,
-          metadata={"write":SimpleNamespace(require_approval=True,parameters=lambda:None)})
+          metadata={"write":SimpleNamespace(require_approval=True,parameters=lambda:SimpleNamespace(model_dump=lambda **kw:{}))})
         events = [event async for event in run_workflow(registry,{"name":"test","steps":[{"tool":"write","arguments":{}}]})]
         self.assertEqual(called,[])
         self.assertEqual(events[-1]["state"],"failed")
@@ -73,3 +73,35 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         for ref in [{"$step":1,"path":[]},{"$step":True,"path":[]},{"$step":0,"path":[]},{"$step":1,"path":[-1]}]:
             with self.assertRaises(ValueError):
                 validate_workflow({"name":"bad","steps":[{"tool":"read","arguments":{"value":ref}}]})
+
+
+    async def test_condition_skips_without_approval_and_counts_completed(self):
+        calls=[]
+        async def read(args):
+            return {"approved":False}
+        async def write(args):
+            calls.append("write")
+            return {"ok":True}
+        async def approve(name,args):
+            calls.append("approve")
+            return True
+        registry=SimpleNamespace(get_tool=lambda n:{"read":read,"write":write}[n],metadata={
+            "read":SimpleNamespace(require_approval=False,parameters=lambda:None),
+            "write":SimpleNamespace(require_approval=True,parameters=lambda:SimpleNamespace(model_dump=lambda **kw:{}))})
+        step={"tool":"write","arguments":{},"when":{"ref":{"$step":1,"path":["approved"]},"equals":True}}
+        plan={"name":"branch","steps":[{"tool":"read","arguments":{}},step,{"tool":"read","arguments":{}}]}
+        events=[e async for e in run_workflow(registry,plan,approve)]
+        self.assertEqual(calls,[])
+        self.assertEqual(events[4]["state"],"skipped")
+        self.assertEqual(events[-1]["completed"],2)
+        step["when"]["equals"]=False
+        events=[e async for e in run_workflow(registry,plan,approve)]
+        self.assertEqual(calls,["approve","write"])
+        self.assertEqual(events[-1]["completed"],3)
+        step["when"]["ref"]["path"]=["missing"]
+        events=[e async for e in run_workflow(registry,plan,approve)]
+        self.assertEqual(events[-1]["state"],"failed")
+        self.assertEqual(events[-1]["completed"],1)
+        step["when"]["ref"]["$step"]=2
+        with self.assertRaises(ValueError):
+            validate_workflow(plan)

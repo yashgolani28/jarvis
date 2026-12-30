@@ -45,3 +45,12 @@ class StoreTests(unittest.TestCase):
             self.assertFalse(s.delete_template(tid))
             with self.assertRaises(ValueError):
                 s.save_template({})
+
+
+    def test_skipped_step_not_counted_as_completed(self):
+        with tempfile.TemporaryDirectory() as d:
+            s=WorkflowStore(Path(d)/"runs.db")
+            s.record({"type":"workflow_started","run_id":"r","name":"branch","total":3})
+            for i,state in enumerate(("completed","skipped","completed"),1):
+                s.record({"type":"workflow_step","run_id":"r","step":i,"tool":"test","state":state})
+            self.assertEqual(s.snapshot()["runs"][0]["completed"],2)

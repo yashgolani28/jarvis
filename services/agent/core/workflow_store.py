@@ -53,7 +53,7 @@ class WorkflowStore:
                     ON CONFLICT(run_id,step) DO UPDATE SET state=excluded.state,elapsed_ms=excluded.elapsed_ms""",
                     (event["run_id"], event["step"],event["tool"],event["state"],event.get("elapsed_ms")))
                 if event["state"] == "completed":
-                    db.execute("UPDATE runs SET completed=? WHERE id=?", (event["step"],event["run_id"]))
+                    db.execute("UPDATE runs SET completed=(SELECT count(*) FROM steps WHERE run_id=? AND state='completed') WHERE id=?", (event["run_id"],event["run_id"]))
             elif kind == "workflow_finished":
                 db.execute("UPDATE runs SET state=?,completed=?,ended=? WHERE id=?",
                     (event["state"],event["completed"],time.time(),event["run_id"]))

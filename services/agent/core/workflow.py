@@ -59,13 +59,20 @@ def validate_workflow(plan):
     if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
         raise ValueError("Provide 1 to 12 steps.")
     for index, step in enumerate(steps, 1):
-        if not isinstance(step, dict) or set(step) != {"tool", "arguments"}:
-            raise ValueError("Each step requires tool and arguments only.")
+        if not isinstance(step, dict) or not {"tool", "arguments"} <= set(step) <= {"tool", "arguments", "when"}:
+            raise ValueError("Each step requires tool and arguments, with optional when.")
         if not isinstance(step["tool"], str) or not step["tool"] or len(step["tool"]) > 100:
             raise ValueError("Invalid tool name.")
         if not isinstance(step["arguments"], dict):
             raise ValueError("Tool arguments must be an object.")
         validate_references(step["arguments"], index)
+        if "when" in step:
+            condition = step["when"]
+            if (not isinstance(condition, dict) or set(condition) != {"ref", "equals"}
+                or not isinstance(condition["ref"], dict) or "$step" not in condition["ref"]
+                or type(condition["equals"]) not in (str, int, float, bool, type(None))):
+                raise ValueError("Condition requires a prior result reference and scalar equals.")
+            validate_references(condition["ref"], index)
     snapshot = json.dumps({"name":name, "steps":steps}, allow_nan=False, ensure_ascii=True)
     if len(snapshot.encode("utf-8")) > MAX_PLAN_BYTES:
         raise ValueError("Workflow exceeds 64 KiB.")
@@ -78,11 +85,20 @@ async def run_workflow(registry, plan, request_approval=None):
     run_id = str(uuid.uuid4())
     yield {"type":"workflow_started", "run_id":run_id, "name":plan["name"], "total":len(plan["steps"])}
     results = {}
+    completed = 0
     for index, step in enumerate(plan["steps"], 1):
         name = step["tool"]
         yield {"type":"workflow_step", "run_id":run_id, "step":index, "tool":name, "state":"running"}
         started = time.perf_counter()
         try:
+            if "when" in step:
+                condition = step["when"]
+                actual = resolve_arguments(condition["ref"], results)
+                expected = condition["equals"]
+                if type(actual) is not type(expected) or actual != expected:
+                    yield {"type":"workflow_step", "run_id":run_id, "step":index, "tool":name,
+                           "state":"skipped", "elapsed_ms":0}
+                    continue
             resolved = resolve_arguments(step["arguments"], results)
             # Roundtrip to detach references from retained tool output, and cap expansion.
             raw = json.dumps(resolved, ensure_ascii=True, allow_nan=False)
@@ -110,6 +126,7 @@ async def run_workflow(registry, plan, request_approval=None):
         yield {"type":"workflow_step", "run_id":run_id, "step":index, "tool":name,
                "state":"failed" if failed else "completed", "elapsed_ms":elapsed, "result":display}
         if failed:
-            yield {"type":"workflow_finished", "run_id":run_id, "state":"failed", "completed":index-1}
+            yield {"type":"workflow_finished", "run_id":run_id, "state":"failed", "completed":completed}
             return
-    yield {"type":"workflow_finished", "run_id":run_id, "state":"completed", "completed":len(plan["steps"])}
+        completed += 1
+    yield {"type":"workflow_finished", "run_id":run_id, "state":"completed", "completed":completed}
