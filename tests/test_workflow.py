@@ -105,3 +105,23 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         step["when"]["ref"]["$step"]=2
         with self.assertRaises(ValueError):
             validate_workflow(plan)
+
+    async def test_tool_timeout_stops_chain(self):
+        import asyncio
+        cancelled=[]
+        async def slow(args):
+            try:
+                await asyncio.sleep(1)
+            finally:
+                cancelled.append(True)
+        registry=SimpleNamespace(get_tool=lambda n:slow,metadata={"read":SimpleNamespace(require_approval=False,parameters=lambda:None)})
+        step={"tool":"read","arguments":{},"timeout_seconds":0.01}
+        plan={"name":"timeout","steps":[step,step]}
+        events=[e async for e in run_workflow(registry,plan)]
+        self.assertEqual(events[-2]["result"]["error"],"tool_timeout")
+        self.assertEqual(events[-1]["completed"],0)
+        self.assertEqual(cancelled,[True])
+        for invalid in (True,0,121,float("nan")):
+            step["timeout_seconds"]=invalid
+            with self.assertRaises(ValueError):
+                validate_workflow(plan)

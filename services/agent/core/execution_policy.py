@@ -1,5 +1,6 @@
 """Small, dependency-free policy boundary for model-generated tool calls."""
 import json
+import asyncio
 from pathlib import Path
 
 MAX_TOOL_ROUNDS = 8
@@ -18,7 +19,7 @@ def path_is_within(path, approved_folders):
         return False
 
 
-async def invoke_registered_tool(registry, name, raw_arguments, request_approval=None):
+async def invoke_registered_tool(registry, name, raw_arguments, request_approval=None, timeout_seconds=None):
     """Validate and bind approval to the exact arguments before execution."""
     tool = registry.get_tool(name)
     metadata = registry.metadata.get(name)
@@ -36,6 +37,11 @@ async def invoke_registered_tool(registry, name, raw_arguments, request_approval
             if await request_approval(name, snapshot) is not True:
                 return {"error":"approval_denied", "tool":name}
             validated = metadata.parameters(**snapshot)
-        return await tool(validated)
+        if timeout_seconds is None:
+            return await tool(validated)
+        try:
+            return await asyncio.wait_for(tool(validated), timeout=timeout_seconds)
+        except asyncio.TimeoutError:
+            return {"error":"tool_timeout","tool":name}
     except Exception:
         return {"error": "tool_execution_failed", "tool": name}

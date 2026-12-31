@@ -59,13 +59,17 @@ def validate_workflow(plan):
     if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
         raise ValueError("Provide 1 to 12 steps.")
     for index, step in enumerate(steps, 1):
-        if not isinstance(step, dict) or not {"tool", "arguments"} <= set(step) <= {"tool", "arguments", "when"}:
-            raise ValueError("Each step requires tool and arguments, with optional when.")
+        if not isinstance(step, dict) or not {"tool", "arguments"} <= set(step) <= {"tool", "arguments", "when", "timeout_seconds"}:
+            raise ValueError("Each step requires tool and arguments, with optional when and timeout_seconds.")
         if not isinstance(step["tool"], str) or not step["tool"] or len(step["tool"]) > 100:
             raise ValueError("Invalid tool name.")
         if not isinstance(step["arguments"], dict):
             raise ValueError("Tool arguments must be an object.")
         validate_references(step["arguments"], index)
+        if "timeout_seconds" in step:
+            timeout=step["timeout_seconds"]
+            if type(timeout) not in (int,float) or not 0.01 <= timeout <= 120:
+                raise ValueError("Tool timeout must be between 0.01 and 120 seconds.")
         if "when" in step:
             condition = step["when"]
             if (not isinstance(condition, dict) or set(condition) != {"ref", "equals"}
@@ -108,7 +112,7 @@ async def run_workflow(registry, plan, request_approval=None):
         except (ValueError, TypeError, RecursionError):
             result = {"error":"reference_resolution_failed"}
         else:
-            result = await invoke_registered_tool(registry, name, resolved, request_approval)
+            result = await invoke_registered_tool(registry, name, resolved, request_approval, timeout_seconds=step.get("timeout_seconds"))
         elapsed = round((time.perf_counter() - started) * 1000)
         failed = isinstance(result, dict) and ("error" in result or result.get("status") in ("failed", "error"))
         try:
