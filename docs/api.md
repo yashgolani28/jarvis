@@ -45,3 +45,5 @@ Workflow steps may include `"when": {"ref": {"$step": 1, "path": ["ready"]}, "eq
 The condition must reference an earlier step and compare against a JSON scalar (type-sensitive equality). A false condition emits a skipped step without invoking tools or requesting approval. Missing references fail the workflow; skipped steps have no referenceable output and do not count as completed. Matching conditions still follow the usual tool approval policy.
 
 Optional per-step `timeout_seconds` (0.01 to 120) applies to the awaited tool call, after approval. Timeout stops the workflow and requests cooperative cancellation; it cannot undo external side effects or guarantee cancellation of blocking tools. No automatic retry is performed.
+
+The workflow audit store rejects late step or finish events after cancellation or interruption and does not regress a terminal step to running. This protects persisted history, not external tool side effects.

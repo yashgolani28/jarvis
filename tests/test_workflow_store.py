@@ -54,3 +54,19 @@ class StoreTests(unittest.TestCase):
             for i,state in enumerate(("completed","skipped","completed"),1):
                 s.record({"type":"workflow_step","run_id":"r","step":i,"tool":"test","state":state})
             self.assertEqual(s.snapshot()["runs"][0]["completed"],2)
+
+    def test_late_events_cannot_reopen_cancelled_or_completed_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            s=WorkflowStore(Path(d)/"runs.db")
+            s.record({"type":"workflow_started","run_id":"r","name":"test","total":1})
+            step={"type":"workflow_step","run_id":"r","step":1,"tool":"read"}
+            s.record({**step,"state":"running"})
+            s.interrupt("r","cancelled")
+            s.record({**step,"state":"completed"})
+            s.record({"type":"workflow_finished","run_id":"r","state":"completed","completed":1})
+            run=s.snapshot()["runs"][0]
+            self.assertEqual((run["state"],run["completed"],run["steps"][0]["state"]),("cancelled",0,"cancelled"))
+            s.record({"type":"workflow_started","run_id":"r2","name":"test","total":1})
+            s.record({**step,"run_id":"r2","state":"completed"})
+            s.record({**step,"run_id":"r2","state":"running"})
+            self.assertEqual(s.snapshot()["runs"][0]["steps"][0]["state"],"completed")

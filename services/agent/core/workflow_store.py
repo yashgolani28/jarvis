@@ -49,13 +49,20 @@ class WorkflowStore:
                            (event["run_id"],event["name"],event["total"],time.time()))
                 db.execute("DELETE FROM runs WHERE id IN (SELECT id FROM runs WHERE state!='running' ORDER BY started DESC LIMIT -1 OFFSET ?)", (MAX_RUNS-1,))
             elif kind == "workflow_step":
+                db.execute("BEGIN IMMEDIATE")
+                run=db.execute("SELECT state,total FROM runs WHERE id=?",(event["run_id"],)).fetchone()
+                if run is None or run["state"]!="running" or not 1<=event["step"]<=run["total"]:
+                    return
+                prior=db.execute("SELECT state FROM steps WHERE run_id=? AND step=?",(event["run_id"],event["step"])).fetchone()
+                if prior is not None and prior["state"]!="running":
+                    return
                 db.execute("""INSERT INTO steps(run_id,step,tool,state,elapsed_ms) VALUES(?,?,?,?,?)
                     ON CONFLICT(run_id,step) DO UPDATE SET state=excluded.state,elapsed_ms=excluded.elapsed_ms""",
                     (event["run_id"], event["step"],event["tool"],event["state"],event.get("elapsed_ms")))
                 if event["state"] == "completed":
                     db.execute("UPDATE runs SET completed=(SELECT count(*) FROM steps WHERE run_id=? AND state='completed') WHERE id=?", (event["run_id"],event["run_id"]))
             elif kind == "workflow_finished":
-                db.execute("UPDATE runs SET state=?,completed=?,ended=? WHERE id=?",
+                db.execute("UPDATE runs SET state=?,completed=?,ended=? WHERE id=? AND state='running'",
                     (event["state"],event["completed"],time.time(),event["run_id"]))
 
     def interrupt(self, run_id, state="interrupted"):
