@@ -23,7 +23,7 @@ async def open_app(args: AppArgs):
         return {"error": f"Application '{args.app_name}' is not in the approved list."}
     
     try:
-        subprocess.Popen(f"start {args.app_name}", shell=True)
+        os.startfile(args.app_name)
         return {"status": "success", "app_name": args.app_name}
     except Exception as e:
         return {"error": str(e)}

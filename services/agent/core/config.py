@@ -5,6 +5,10 @@ import os
 class Settings(BaseSettings):
     APP_NAME: str = "Jarvis Desktop"
     DEBUG: bool = True
+    JARVIS_ACCESS_TOKEN: str = ""
+    WORKFLOW_STORE_PATH: str = "workflow_state/workflows.sqlite3"
+    MCP_SERVERS_JSON: str = ""
+    MODEL_FALLBACKS: str = ""
     
     OPENAI_API_KEY: Optional[str] = None
     MODEL_PROVIDER: str = "local"

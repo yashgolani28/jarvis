@@ -67,3 +67,12 @@ venv.bak/
 services/agent/jarvis.db
 services/agent/models/
 scratch/
+
+# Generated local runtime state (never commit)
+chrome_data/
+memory_db/
+jarvis.db
+jarvis.db-*
+
+workflow_state/
+.venv/

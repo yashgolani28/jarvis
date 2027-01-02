@@ -1,24 +1,33 @@
-# Roadmap - Jarvis Desktop Agent
+# Jarvis delivery roadmap
 
-## Phase 1: Core Foundation (Current)
-- [x] Monorepo scaffolding (Tauri + React + FastAPI).
-- [x] Text and Voice (PTT) command pipeline.
-- [x] Core toolset: Web search, navigation, file management, app launching.
-- [x] Safety gates: Permission manager and Approval modals.
-- [x] Audit logging in SQLite.
+## 2.0 reliability foundation (in progress)
 
-## Phase 2: Enhanced Web & Memory
-- [ ] **Authenticated Browser Sessions**: Helper for users to log in manually so Jarvis can act in-session.
-- [ ] **Richer Personal Memory**: Implement vector-based long-term memory for previous conversations.
-- [ ] **Tab Control**: Tool for switching, closing, and grouping Chrome tabs.
-- [ ] **Wake Word**: Optional ALWAYS-ON listener (Local-first).
+- [x] Bound the model tool-call loop.
+- [x] Reject approval-required operations until interactive approval is implemented.
+- [x] Resolve and validate approved filesystem boundaries.
+- [x] Ignore runtime data and default the direct backend entry point to loopback.
+- [x] Add local token authentication and explicit desktop origin checks (Windows verification pending).
+- [x] Add approval request IDs, argument binding, expiry, one-time decisions and UI (Windows verification pending).
+- [x] Scope chat history to the authenticated desktop connection.
+- [ ] Isolate browser profiles and persistent memory; one local authenticated desktop session is supported.
+- [ ] Establish reproducible Windows installation and test matrix.
+- [x] Reproducible synthetic workflow orchestration benchmark.
+- [ ] Measure real-model and real-tool accuracy and latency.
 
-## Phase 3: Desktop Awareness
-- [ ] **UI Automation Layer**: Clicking and typing in non-browser Windows apps using `pywinauto`.
-- [ ] **Screen Understanding**: Screenshot analysis for visual task execution.
-- [ ] **System Search**: Integration with Windows Indexing for fast file lookups.
+## 2.0 agent workflows
 
-## Phase 4: Advanced Integration
-- [ ] **Workflow Macros**: Ability to record and repeat multi-step tasks.
-- [ ] **Email Drafting**: Dedicated tools for Outlook/Gmail (via browser).
-- [ ] **Companion App**: Remote monitoring or simple command sending from a mobile device.
+- [x] Bounded sequential workflow plans with observable step state, duration and result.
+- [x] Saved workflow templates and local status/timing history.
+- [ ] Add typed bindings between step outputs and inputs.
+- [x] Durable run records and cancellation/interruption states.
+- [ ] Explicit retry policy and idempotency controls.
+- [x] Opt-in local stdio MCP bridge with a tool allowlist and approval requirement.
+- [x] Same-provider Ollama model fallback before output; no automatic cloud transfer.
+- [ ] Explicit cloud provider routing and data-sharing controls.
+- [ ] Retrieval evaluation for assistant memory.
+- [x] Windows desktop-only installer CI and backend setup script.
+- [ ] Verify native installer, backend dependencies and demo recording before release.
+
+## Release gates
+
+Publish only after the automated tests, approval flow, desktop/backend integration tests, local data handling review and reproducible demo pass. Report actual benchmark outcomes, not target numbers.
