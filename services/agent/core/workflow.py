@@ -88,6 +88,14 @@ async def run_workflow(registry, plan, request_approval=None):
     plan = validate_workflow(plan)
     run_id = str(uuid.uuid4())
     yield {"type":"workflow_started", "run_id":run_id, "name":plan["name"], "total":len(plan["steps"])}
+    # Preflight the entire plan before any action can have side effects.
+    for index, step in enumerate(plan["steps"], 1):
+        name = step["tool"]
+        if name not in registry.metadata or registry.get_tool(name) is None:
+            yield {"type":"workflow_step", "run_id":run_id, "step":index, "tool":name,
+                   "state":"failed", "elapsed_ms":0, "result":{"error":"unknown_tool","tool":name}}
+            yield {"type":"workflow_finished", "run_id":run_id, "state":"failed", "completed":0}
+            return
     results = {}
     completed = 0
     for index, step in enumerate(plan["steps"], 1):

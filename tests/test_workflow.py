@@ -125,3 +125,16 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
             step["timeout_seconds"]=invalid
             with self.assertRaises(ValueError):
                 validate_workflow(plan)
+
+    async def test_unknown_later_step_prevents_any_execution(self):
+        calls=[]
+        async def write(args):
+            calls.append(args)
+        registry=SimpleNamespace(get_tool=lambda n:write if n=="write" else None,
+            metadata={"write":SimpleNamespace(require_approval=False,parameters=lambda:None)})
+        plan={"name":"typo","steps":[{"tool":"write","arguments":{}},{"tool":"missing","arguments":{}}]}
+        events=[e async for e in run_workflow(registry,plan)]
+        self.assertEqual(calls,[])
+        self.assertEqual(events[-2]["result"]["error"],"unknown_tool")
+        self.assertEqual(events[-1]["completed"],0)
+
